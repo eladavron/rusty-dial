@@ -4,13 +4,13 @@
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
 A small, standalone Windows 11 system-tray app, written in Rust,
-that remaps the **Logitech MX Creative Dialpad** (`046d:bc00`) over HID++ 2.0.\
+that enables and remaps the **Logitech MX Creative Dialpad** (`046d:bc00`) over HID++ 2.0.\
 It needs no Logi Options+, runs quietly alongside [OpenLogi](https://github.com/AprilNEA/OpenLogi),
 and has a compact settings window for the large dial, the roller, and the four buttons.
 
 > **Unofficial project.**
 > Not affiliated with, endorsed by, or supported by Logitech.
-> See [AI_NOTICE.md](AI_NOTICE.md) for the Use of AI notice and trademark information.
+> See [AI_NOTICE.md](AI_NOTICE.md) for the Use of AI notice.
 
 ## Features
 
@@ -243,3 +243,10 @@ Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT l
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project,
 as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
+
+## Trademarks
+
+Rusty Dial is an independent, unofficial project.
+It is not affiliated with, endorsed by, or supported by Logitech.
+"Logitech", "Logi", "MX", and "Bolt" are trademarks of Logitech International S.A.
+They are used here only to describe the hardware this tool works with.
