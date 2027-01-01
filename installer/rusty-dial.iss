@@ -38,7 +38,6 @@ WizardStyle=modern
 SetupIconFile={#IconFile}
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
-InfoBeforeFile=..\AI_NOTICE.md
 OutputDir=..\dist
 OutputBaseFilename=RustyDial-Setup-{#AppVersion}
 Compression=lzma2/max
@@ -89,6 +88,7 @@ procedure InitializeWizard();
 begin
   { The modern wizard draws themed check boxes flush with the list edge, clipping their left border. }
   WizardForm.TasksList.Offset := WizardForm.TasksList.Offset + ScaleX(3);
+  WizardForm.RunList.Offset := WizardForm.RunList.Offset + ScaleX(3);
 end;
 
 function WaitForExit(MutexName: String; TimeoutMs: Integer): Boolean;
