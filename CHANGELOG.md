@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2027-01-01
+
 ### Added
 
 - First version of Rusty Dial: a Windows 11 tray app that remaps the Logitech MX Creative Dialpad over HID++ 2.0,
@@ -19,4 +21,5 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - `--listen` mode for checking raw hardware events.
 - Inno Setup installer and uninstaller, with optional *Start with Windows*.
 
-[Unreleased]: https://github.com/eladavron/rusty-dial/commits/main
+[Unreleased]: https://github.com/eladavron/rusty-dial/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/eladavron/rusty-dial/releases/tag/v0.1.0
