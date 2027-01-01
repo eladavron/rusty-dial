@@ -13,7 +13,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Large dial and roller actions: system volume, vertical or horizontal scroll, zoom, key chords, or disabled.
 - Button actions: passthrough, key chord, media key, launch a program, or disabled.
 - Automatic re-apply after the dialpad wakes up or reconnects.
-- Settings window that saves every change automatically, with a link to the project page.
+- Settings window that saves every change automatically, follows the Windows light or dark theme
+  (with a toggle to switch), and links to the project on GitHub.
 - `--listen` mode for checking raw hardware events.
 - Inno Setup installer and uninstaller, with optional *Start with Windows*.
 

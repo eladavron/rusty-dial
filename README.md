@@ -221,6 +221,8 @@ Rusty Dial is built on these open-source projects, among others:
 - [tracing](https://github.com/tokio-rs/tracing), tracing-appender, and tracing-subscriber (MIT)
 - [anyhow](https://github.com/dtolnay/anyhow) (MIT or Apache-2.0)
 - [winresource](https://github.com/BenjaminRi/winresource) (MIT), build-time icon and manifest embedding
+- [resvg](https://github.com/linebender/resvg) (Apache-2.0 OR MIT), which rasterises the GitHub mark at build time
+- The GitHub mark from [Primer Octicons](https://github.com/primer/octicons) (MIT), used for the project link in the settings window
 - [Inno Setup](https://jrsoftware.org/isinfo.php) by Jordan Russell and Martijn Laan, for the installer
 - [cargo-about](https://github.com/EmbarkStudios/cargo-about) by Embark Studios, for the licence bundle
 

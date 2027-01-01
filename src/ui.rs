@@ -2,8 +2,8 @@
 //! Every change is saved to `config.toml` as soon as it is complete and pushed to the tray app.
 
 use eframe::egui::{
-    self, Color32, CornerRadius, FontId, Key, Margin, Modifiers, RichText, Stroke, TextStyle,
-    Theme, vec2,
+    self, Align2, Color32, CornerRadius, FontId, Key, Margin, Modifiers, Pos2, RichText, Sense,
+    Stroke, TextStyle, Theme, vec2,
 };
 
 use crate::actions::{self, parse_chord};
@@ -17,8 +17,13 @@ pub const WINDOW_TITLE: &str = "Rusty Dial Settings";
 
 const ACCENT: Color32 = Color32::from_rgb(0x2F, 0x8F, 0xF0);
 const ACCENT_STRONG: Color32 = Color32::from_rgb(0x1F, 0x6F, 0xD0);
-const OK_GREEN: Color32 = Color32::from_rgb(0x3C, 0xB3, 0x71);
+const HEADER_TEXT_DIM: Color32 = Color32::from_rgb(0xD6, 0xE8, 0xFF);
+const OK_GREEN: Color32 = Color32::from_rgb(0x2E, 0xA0, 0x62);
 const ERROR_RED: Color32 = Color32::from_rgb(0xE0, 0x50, 0x50);
+
+/// GitHub mark (Primer Octicons, MIT) rasterised by `build.rs` as a square alpha mask.
+const GITHUB_MARK_PX: usize = 48;
+const GITHUB_MARK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/github-mark.alpha"));
 
 pub fn run() -> anyhow::Result<()> {
     let (cfg, load_error) = match config::load_checked() {
@@ -33,8 +38,8 @@ pub fn run() -> anyhow::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(WINDOW_TITLE)
-            .with_inner_size([640.0, 780.0])
-            .with_min_inner_size([560.0, 480.0])
+            .with_inner_size([860.0, 600.0])
+            .with_min_inner_size([760.0, 460.0])
             .with_icon(icon),
         persist_window: false,
         ..Default::default()
@@ -51,7 +56,7 @@ pub fn run() -> anyhow::Result<()> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Theme
+// Theme and hand-drawn icons (the bundled fonts lack most symbol glyphs)
 // ---------------------------------------------------------------------------------------------
 
 struct Palette {
@@ -110,11 +115,11 @@ fn apply_theme(ctx: &egui::Context) {
                 .insert(TextStyle::Heading, FontId::proportional(17.0));
             style
                 .text_styles
-                .insert(TextStyle::Small, FontId::proportional(12.0));
+                .insert(TextStyle::Small, FontId::proportional(12.5));
             style.spacing.item_spacing = vec2(10.0, 8.0);
             style.spacing.button_padding = vec2(10.0, 5.0);
             style.spacing.interact_size.y = 26.0;
-            style.spacing.slider_width = 220.0;
+            style.spacing.slider_width = 130.0;
 
             let v = &mut style.visuals;
             v.panel_fill = p.background;
@@ -146,29 +151,68 @@ fn apply_theme(ctx: &egui::Context) {
     }
 }
 
-/// A titled, rounded content card.
+fn check_icon(ui: &mut egui::Ui, color: Color32) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+    let c = rect.center();
+    let stroke = Stroke::new(2.2, color);
+    let (a, b, d) = (
+        c + vec2(-5.0, 0.5),
+        c + vec2(-1.5, 4.0),
+        c + vec2(5.5, -4.5),
+    );
+    ui.painter().line_segment([a, b], stroke);
+    ui.painter().line_segment([b, d], stroke);
+    response
+}
+
+fn warning_icon(ui: &mut egui::Ui) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+    ui.painter().circle_filled(rect.center(), 7.5, ERROR_RED);
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        "!",
+        FontId::proportional(12.0),
+        Color32::WHITE,
+    );
+    response
+}
+
+fn paint_sun(painter: &egui::Painter, c: Pos2, color: Color32) {
+    painter.circle_filled(c, 4.5, color);
+    for i in 0..8 {
+        let dir = egui::Vec2::angled(i as f32 * std::f32::consts::FRAC_PI_4);
+        painter.line_segment([c + dir * 7.0, c + dir * 9.5], Stroke::new(1.8, color));
+    }
+}
+
+fn paint_moon(painter: &egui::Painter, c: Pos2, color: Color32, background: Color32) {
+    painter.circle_filled(c, 8.0, color);
+    painter.circle_filled(c + vec2(4.0, -3.5), 6.5, background);
+}
+
+/// A titled, rounded content card. The subtitle sits on the title line to save height.
 fn card(ui: &mut egui::Ui, title: &str, subtitle: &str, add: impl FnOnce(&mut egui::Ui)) {
     let p = palette(ui.visuals().dark_mode);
     egui::Frame::new()
         .fill(p.card)
         .stroke(Stroke::new(1.0, p.card_stroke))
         .corner_radius(CornerRadius::same(10))
-        .inner_margin(Margin::symmetric(16, 14))
+        .inner_margin(Margin::symmetric(16, 12))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                let (rect, _) = ui.allocate_exact_size(vec2(4.0, 18.0), egui::Sense::hover());
+                let (rect, _) = ui.allocate_exact_size(vec2(4.0, 18.0), Sense::hover());
                 ui.painter()
                     .rect_filled(rect, CornerRadius::same(2), ACCENT);
                 ui.label(RichText::new(title).heading().color(p.strong));
+                if !subtitle.is_empty() {
+                    ui.label(RichText::new(subtitle).small().weak());
+                }
             });
-            if !subtitle.is_empty() {
-                ui.label(RichText::new(subtitle).small().weak());
-            }
-            ui.add_space(6.0);
+            ui.add_space(4.0);
             add(ui);
         });
-    ui.add_space(12.0);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -201,6 +245,7 @@ struct SettingsApp {
     confirm_defaults: bool,
     status: Status,
     logo: egui::TextureHandle,
+    github: egui::TextureHandle,
 }
 
 impl SettingsApp {
@@ -210,6 +255,15 @@ impl SettingsApp {
             egui::ColorImage::from_rgba_unmultiplied(
                 [96, 96],
                 &icon_art::render_rgba(96, icon_art::ACCENT_CONNECTED),
+            ),
+            egui::TextureOptions::LINEAR,
+        );
+        let white_mark: Vec<u8> = GITHUB_MARK.iter().flat_map(|&a| [a, a, a, a]).collect();
+        let github = ctx.load_texture(
+            "github-mark",
+            egui::ColorImage::from_rgba_premultiplied(
+                [GITHUB_MARK_PX, GITHUB_MARK_PX],
+                &white_mark,
             ),
             egui::TextureOptions::LINEAR,
         );
@@ -227,6 +281,7 @@ impl SettingsApp {
                 None => Status::Idle,
             },
             logo,
+            github,
         }
     }
 
@@ -313,15 +368,15 @@ impl SettingsApp {
     fn header(&mut self, ui: &mut egui::Ui) {
         egui::Frame::new()
             .fill(ACCENT_STRONG)
-            .inner_margin(Margin::symmetric(18, 12))
+            .inner_margin(Margin::symmetric(18, 10))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.add(egui::Image::new((self.logo.id(), vec2(44.0, 44.0))));
+                    ui.add(egui::Image::new((self.logo.id(), vec2(40.0, 40.0))));
                     ui.vertical(|ui| {
+                        ui.add_space(2.0);
                         ui.label(
                             RichText::new(APP_DISPLAY_NAME)
-                                .size(22.0)
-                                .strong()
+                                .size(21.0)
                                 .color(Color32::WHITE),
                         );
                         ui.label(
@@ -329,44 +384,111 @@ impl SettingsApp {
                                 "MX Creative Dialpad remapper · v{}",
                                 env!("CARGO_PKG_VERSION")
                             ))
-                            .color(Color32::from_rgb(0xD6, 0xE8, 0xFF)),
+                            .small()
+                            .color(HEADER_TEXT_DIM),
                         );
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let link = ui
-                            .add(
-                                egui::Label::new(
-                                    RichText::new("View on GitHub").color(Color32::WHITE),
-                                )
-                                .sense(egui::Sense::click()),
-                            )
-                            .on_hover_text(REPO_URL)
-                            .on_hover_cursor(egui::CursorIcon::PointingHand);
-                        if link.clicked() {
-                            actions::launch(REPO_URL, "");
-                        }
+                        self.theme_toggle(ui);
+                        ui.add_space(8.0);
+                        self.github_link(ui);
                     });
                 });
             });
     }
 
+    /// Sun/moon button; the window starts in the system theme and this just flips it.
+    fn theme_toggle(&self, ui: &mut egui::Ui) {
+        let dark = ui.visuals().dark_mode;
+        let (rect, response) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click());
+        // Opaque, so the moon's cut-out can be painted in exactly the same colour.
+        let background = if response.hovered() {
+            let hover = ACCENT_STRONG.lerp_to_gamma(Color32::WHITE, 0.16);
+            ui.painter().rect_filled(rect, CornerRadius::same(6), hover);
+            hover
+        } else {
+            ACCENT_STRONG
+        };
+        if dark {
+            paint_sun(ui.painter(), rect.center(), Color32::WHITE);
+        } else {
+            paint_moon(ui.painter(), rect.center(), Color32::WHITE, background);
+        }
+        let response = response
+            .on_hover_text(if dark {
+                "Switch to light mode"
+            } else {
+                "Switch to dark mode"
+            })
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        if response.clicked() {
+            ui.ctx()
+                .set_theme(if dark { Theme::Light } else { Theme::Dark });
+        }
+    }
+
+    fn github_link(&self, ui: &mut egui::Ui) {
+        let text = ui
+            .add(
+                egui::Label::new(RichText::new("GitHub").color(Color32::WHITE))
+                    .sense(Sense::click()),
+            )
+            .on_hover_text(REPO_URL)
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        let mark = ui
+            .add(egui::Image::new((self.github.id(), vec2(22.0, 22.0))).sense(Sense::click()))
+            .on_hover_text(REPO_URL)
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        if text.clicked() || mark.clicked() {
+            actions::launch(REPO_URL, "");
+        }
+    }
+
     fn footer(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(8.0);
+        ui.add_space(6.0);
         ui.horizontal(|ui| {
+            let toggle = ui
+                .checkbox(&mut self.autostart, "Start with Windows")
+                .on_hover_text(
+                    "Adds a per-user Run entry that starts the tray app with --minimized.",
+                );
+            if toggle.changed() {
+                match config::set_autostart(self.autostart) {
+                    Ok(()) => {
+                        self.status = Status::Saved {
+                            applied: ipc::send(ipc::Signal::Reload),
+                        };
+                    }
+                    Err(e) => {
+                        self.autostart = config::autostart_enabled();
+                        self.status = Status::Error(format!("{e:#}"));
+                    }
+                }
+            }
+            ui.separator();
             match &self.status {
                 Status::Error(e) => {
-                    ui.colored_label(ERROR_RED, format!("⚠ {e}"));
+                    warning_icon(ui);
+                    ui.colored_label(ERROR_RED, e);
                 }
                 _ if self.cfg != self.saved => {
-                    ui.weak("Editing… saved when you press Enter or leave the field");
+                    ui.weak("Editing… saved on Enter or when you leave the field");
                 }
-                Status::Saved { applied: true } => {
-                    ui.colored_label(OK_GREEN, "✔ Saved and applied");
-                }
-                Status::Saved { applied: false } => {
-                    ui.colored_label(OK_GREEN, "✔ Saved").on_hover_text(
-                        "The tray app isn't running; it will use these settings when it starts.",
+                Status::Saved { applied } => {
+                    check_icon(ui, OK_GREEN);
+                    let label = ui.colored_label(
+                        OK_GREEN,
+                        if *applied {
+                            "Saved and applied"
+                        } else {
+                            "Saved"
+                        },
                     );
+                    if !applied {
+                        label.on_hover_text(
+                            "The tray app isn't running; it uses these settings when it starts.",
+                        );
+                    }
                 }
                 Status::Idle => {
                     ui.weak("Changes are saved automatically");
@@ -393,44 +515,18 @@ impl SettingsApp {
                 } else if self.confirm_defaults && ui.input(|i| i.pointer.any_click()) {
                     self.confirm_defaults = false;
                 }
+                if let Ok(dir) = config::config_dir()
+                    && ui
+                        .link("Settings folder")
+                        .on_hover_text(dir.join("config.toml").display().to_string())
+                        .clicked()
+                {
+                    let _ = std::fs::create_dir_all(&dir);
+                    actions::launch(&dir.display().to_string(), "");
+                }
             });
         });
-        ui.add_space(8.0);
-    }
-
-    fn general(&mut self, ui: &mut egui::Ui) {
-        card(ui, "General", "", |ui| {
-            let toggle = ui
-                .checkbox(&mut self.autostart, "Start with Windows")
-                .on_hover_text(
-                    "Adds a per-user Run entry that starts the tray app with --minimized.",
-                );
-            if toggle.changed() {
-                match config::set_autostart(self.autostart) {
-                    Ok(()) => {
-                        self.status = Status::Saved {
-                            applied: ipc::send(ipc::Signal::Reload),
-                        };
-                    }
-                    Err(e) => {
-                        self.autostart = config::autostart_enabled();
-                        self.status = Status::Error(format!("{e:#}"));
-                    }
-                }
-            }
-            if let Ok(dir) = config::config_dir() {
-                ui.horizontal_wrapped(|ui| {
-                    ui.weak("Settings file:");
-                    let link = ui
-                        .link(RichText::new(dir.join("config.toml").display().to_string()).small())
-                        .on_hover_text("Open the folder");
-                    if link.clicked() {
-                        let _ = std::fs::create_dir_all(&dir);
-                        actions::launch(&dir.display().to_string(), "");
-                    }
-                });
-            }
-        });
+        ui.add_space(6.0);
     }
 }
 
@@ -489,16 +585,13 @@ fn chord_field(
     let mut commit = false;
     ui.horizontal(|ui| {
         let recording = *capture == Some(target);
-        commit = text_field(ui, text, "e.g. Ctrl+Shift+Z", 150.0);
-        let label = if recording {
-            "Press keys… (Esc cancels)"
-        } else {
-            "Record"
-        };
+        commit = text_field(ui, text, "e.g. Ctrl+Shift+Z", 130.0);
+        let label = if recording { "Press keys…" } else { "Record" };
         let button = ui
             .add(egui::Button::new(label).selected(recording))
             .on_hover_text(
-                "Click, then press the key combination. Type \"Win+\" by hand for the Windows key.",
+                "Click, then press the key combination (Esc cancels). \
+                 Type \"Win+\" by hand for the Windows key.",
             );
         if button.clicked() {
             *capture = if recording { None } else { Some(target) };
@@ -506,7 +599,7 @@ fn chord_field(
         if !text.trim().is_empty()
             && let Err(e) = parse_chord(text)
         {
-            ui.colored_label(ERROR_RED, "⚠").on_hover_text(e);
+            warning_icon(ui).on_hover_text(e);
         }
     });
     commit
@@ -522,7 +615,7 @@ fn dial_section(
     let mut commit = false;
     egui::Grid::new(id)
         .num_columns(2)
-        .spacing([16.0, 10.0])
+        .spacing([14.0, 8.0])
         .show(ui, |ui| {
             ui.label("Action");
             commit |= combo(
@@ -531,7 +624,7 @@ fn dial_section(
                 &mut dial.action,
                 &DialAction::ALL,
                 DialAction::label,
-                210.0,
+                200.0,
             );
             ui.end_row();
 
@@ -539,20 +632,18 @@ fn dial_section(
                 let (range, suffix, hint) = match dial.action {
                     DialAction::Volume => (
                         0.25..=10.0,
-                        " % / step",
+                        " %/step",
                         "Volume change per step (large dial: 24 steps per turn), applied smoothly.",
                     ),
                     DialAction::VerticalScroll | DialAction::HorizontalScroll => (
                         0.05..=5.0,
-                        " notches / step",
+                        " notches/step",
                         "Wheel notches per step; fractions scroll smoothly.",
                     ),
-                    DialAction::Zoom => (
-                        0.05..=3.0,
-                        " notches / step",
-                        "Ctrl+Wheel notches per step.",
-                    ),
-                    _ => (0.05..=3.0, " × / step", "Key chord repeats per step."),
+                    DialAction::Zoom => {
+                        (0.05..=3.0, " notches/step", "Ctrl+Wheel notches per step.")
+                    }
+                    _ => (0.05..=3.0, "×/step", "Key chord repeats per step."),
                 };
                 ui.label("Sensitivity").on_hover_text(hint);
                 let slider = ui.add(
@@ -573,7 +664,7 @@ fn dial_section(
                 ui.label("Clockwise");
                 commit |= chord_field(ui, &mut dial.cw_keys, targets.0, capture);
                 ui.end_row();
-                ui.label("Counter-clockwise");
+                ui.label("Counter-cw");
                 commit |= chord_field(ui, &mut dial.ccw_keys, targets.1, capture);
                 ui.end_row();
             }
@@ -589,7 +680,8 @@ fn button_row(
     button: &mut ButtonConfig,
     capture: &mut Option<CaptureTarget>,
 ) -> bool {
-    ui.label(RichText::new(label).color(palette(ui.visuals().dark_mode).strong))
+    let strong = palette(ui.visuals().dark_mode).strong;
+    ui.label(RichText::new(label).color(strong))
         .on_hover_text(format!("CID {cid:#06x}"));
     let mut commit = combo(
         ui,
@@ -597,7 +689,7 @@ fn button_row(
         &mut button.action,
         &ButtonAction::ALL,
         ButtonAction::label,
-        180.0,
+        190.0,
     );
     match button.action {
         ButtonAction::Passthrough => {
@@ -616,13 +708,13 @@ fn button_row(
                 &mut button.media,
                 &MediaKey::ALL,
                 MediaKey::label,
-                150.0,
+                160.0,
             );
         }
         ButtonAction::Command => {
-            ui.vertical(|ui| {
-                commit |= text_field(ui, &mut button.command, "Program, file, or URL", 220.0);
-                commit |= text_field(ui, &mut button.args, "Arguments (optional)", 220.0);
+            ui.horizontal(|ui| {
+                commit |= text_field(ui, &mut button.command, "Program, file, or URL", 200.0);
+                commit |= text_field(ui, &mut button.args, "Arguments", 120.0);
             });
         }
     }
@@ -653,26 +745,24 @@ impl eframe::App for SettingsApp {
             .frame(
                 egui::Frame::new()
                     .fill(p.background)
-                    .inner_margin(Margin::symmetric(16, 14)),
+                    .inner_margin(Margin::symmetric(14, 12)),
             )
             .show(ui, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     let capture = &mut self.capture;
                     let mut commit = false;
-                    card(ui, "Large dial", "Smooth dial · 24 steps per turn", |ui| {
-                        commit |= dial_section(
-                            ui,
-                            "dial",
-                            &mut self.cfg.dial,
-                            (CaptureTarget::DialCw, CaptureTarget::DialCcw),
-                            capture,
-                        );
-                    });
-                    card(
-                        ui,
-                        "Roller",
-                        "Smooth roller · raw direction is inverted by default",
-                        |ui| {
+                    ui.columns(2, |cols| {
+                        let (left, right) = cols.split_at_mut(1);
+                        card(&mut left[0], "Large dial", "24 steps per turn", |ui| {
+                            commit |= dial_section(
+                                ui,
+                                "dial",
+                                &mut self.cfg.dial,
+                                (CaptureTarget::DialCw, CaptureTarget::DialCcw),
+                                capture,
+                            );
+                        });
+                        card(&mut right[0], "Roller", "inverted by default", |ui| {
                             commit |= dial_section(
                                 ui,
                                 "roller",
@@ -680,27 +770,22 @@ impl eframe::App for SettingsApp {
                                 (CaptureTarget::RollerCw, CaptureTarget::RollerCcw),
                                 capture,
                             );
-                        },
-                    );
-                    card(
-                        ui,
-                        "Buttons",
-                        "Passthrough keeps the native action and is never diverted",
-                        |ui| {
-                            egui::Grid::new("buttons")
-                                .num_columns(3)
-                                .spacing([16.0, 10.0])
-                                .show(ui, |ui| {
-                                    for (i, (cid, label, button)) in
-                                        self.cfg.buttons.entries_mut().into_iter().enumerate()
-                                    {
-                                        commit |= button_row(ui, i, cid, label, button, capture);
-                                    }
-                                });
-                        },
-                    );
+                        });
+                    });
+                    ui.add_space(10.0);
+                    card(ui, "Buttons", "passthrough keeps the native action", |ui| {
+                        egui::Grid::new("buttons")
+                            .num_columns(3)
+                            .spacing([14.0, 8.0])
+                            .show(ui, |ui| {
+                                for (i, (cid, label, button)) in
+                                    self.cfg.buttons.entries_mut().into_iter().enumerate()
+                                {
+                                    commit |= button_row(ui, i, cid, label, button, capture);
+                                }
+                            });
+                    });
                     self.commit |= commit;
-                    self.general(ui);
                 });
             });
 

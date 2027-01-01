@@ -34,14 +34,43 @@ const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?
 </assembly>
 "#;
 
+/// Side length of the rasterised GitHub mark; keep in sync with `GITHUB_MARK_PX` in `src/ui.rs`.
+const GITHUB_MARK_PX: u32 = 48;
+
+/// Rasterises the GitHub mark (Primer Octicons, MIT) into an alpha mask for the settings header.
+fn render_github_mark(out_dir: &std::path::Path) {
+    use resvg::{tiny_skia, usvg};
+    let svg =
+        std::fs::read_to_string("assets/github-mark.svg").expect("read assets/github-mark.svg");
+    let tree = usvg::Tree::from_str(&svg, &usvg::Options::default(), &usvg::Resolvers::default())
+        .expect("parse GitHub mark SVG");
+    let mut pixmap = tiny_skia::Pixmap::new(GITHUB_MARK_PX, GITHUB_MARK_PX).unwrap();
+    let scale = GITHUB_MARK_PX as f32 / tree.size().width();
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(scale, scale),
+        &mut pixmap.as_mut(),
+    );
+    let alpha: Vec<u8> = pixmap
+        .data()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|px| px[3])
+        .collect();
+    std::fs::write(out_dir.join("github-mark.alpha"), alpha).expect("write GitHub mark");
+}
+
 fn main() {
     println!("cargo:rerun-if-changed=src/icon_art.rs");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=assets/github-mark.svg");
+    let out_dir = PathBuf::from(std::env::var("OUT_DIR").unwrap());
+    render_github_mark(&out_dir);
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
 
-    let out_dir = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let ico = icon_art::encode_ico(
         &[16, 20, 24, 32, 40, 48, 64, 256],
         icon_art::ACCENT_CONNECTED,
