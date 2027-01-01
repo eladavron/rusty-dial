@@ -15,7 +15,7 @@ and has a compact settings window for the large dial, the roller, and the four b
 ## Features
 
 - Works over **Bluetooth LE** (direct) and the **Logi Bolt** receiver (`046d:c548`, device slots 1–6).
-- Large dial and roller: system volume (smooth, via Core Audio), vertical scroll, horizontal scroll,
+- Large dial and roller: system volume (with the Windows volume overlay), vertical scroll, horizontal scroll,
   zoom (`Ctrl`+wheel), custom key chords for clockwise and counter-clockwise, or disabled.
   Each has a sensitivity slider and an *Invert* checkbox.
 - Four buttons (Back `0x0053`, Forward `0x0056`, Button 6 `0x0059`, Button 7 `0x005A`):
@@ -155,7 +155,7 @@ media = "mute"
 | Setting | Values |
 | --- | --- |
 | Dial `action` | `volume`, `vertical_scroll`, `horizontal_scroll`, `zoom`, `keys`, `disabled` |
-| Dial `step` | Percent (volume), wheel notches (scroll and zoom), or chord repeats (keys) per step. Fractions accumulate smoothly. |
+| Dial `step` | Percent (volume), wheel notches (scroll and zoom), or chord repeats (keys) per step. Fractions accumulate; volume changes in 2% volume-key presses. |
 | Dial `cw_keys` / `ccw_keys` | Chords for `action = "keys"`, for example `"Ctrl+Shift+Z"` |
 | Button `action` | `passthrough`, `keys`, `media`, `command`, `disabled` |
 | Button `keys` | Chord held down while the button is pressed, for example `"Ctrl+C"` or `"Win+Tab"` |
@@ -185,8 +185,8 @@ The settings window can record a chord for you, but type `Win+` by hand because 
     Notifications carry `dial_id` in byte 4 and a signed delta in byte 5.
   - `0x1D4B` Wireless Device Status: any notification (wake or reconnect) clears the button state
     and re-applies diversions and dial reporting.
-- **Output:** Win32 `SendInput` for keys, media keys, wheel, horizontal wheel, and `Ctrl`+wheel,
-  and Core Audio `IAudioEndpointVolume` on the default output device for volume.
+- **Output:** Win32 `SendInput` for keys, media keys, wheel, horizontal wheel, and `Ctrl`+wheel.
+  Volume uses the volume keys, so Windows shows its volume overlay; each press moves the volume 2%.
 - **Single instance:** a named mutex prevents two tray apps from fighting over diversions.
   Named events carry *reload* and *quit* requests between the tray app, the settings window, and the installer.
 

@@ -1,12 +1,10 @@
-//! Output side: Win32 `SendInput` (keys, media, wheel, zoom), Core Audio volume, command launch,
+//! Output side: Win32 `SendInput` (keys, media and volume keys, wheel, zoom), command launch,
 //! and the [`Engine`] that maps dialpad events to those actions using the current config.
 
 use std::collections::HashMap;
 
-use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
-use windows::Win32::Media::Audio::{IMMDeviceEnumerator, MMDeviceEnumerator, eConsole, eRender};
 use windows::Win32::System::Com::{
-    CLSCTX_ALL, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx,
+    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT,
@@ -299,51 +297,9 @@ pub fn launch(command: &str, args: &str) {
     });
 }
 
-/// Smooth master-volume control through `IAudioEndpointVolume` on the default render device.
-/// The calling thread must have COM initialised.
-#[derive(Default)]
-pub struct Volume {
-    enumerator: Option<IMMDeviceEnumerator>,
-}
-
-impl Volume {
-    fn endpoint(&mut self) -> windows::core::Result<IAudioEndpointVolume> {
-        if self.enumerator.is_none() {
-            self.enumerator =
-                Some(unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)? });
-        }
-        let enumerator = self.enumerator.as_ref().unwrap();
-        // Resolve the default device every time so switching outputs is picked up immediately.
-        unsafe {
-            let device = enumerator.GetDefaultAudioEndpoint(eRender, eConsole)?;
-            device.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None)
-        }
-    }
-
-    /// Adjusts the master volume by `delta` (scalar, e.g. `0.02` = +2%).
-    pub fn adjust(&mut self, delta: f32) {
-        let result = self.endpoint().and_then(|ep| unsafe {
-            let level = (ep.GetMasterVolumeLevelScalar()? + delta).clamp(0.0, 1.0);
-            ep.SetMasterVolumeLevelScalar(level, std::ptr::null())?;
-            if delta > 0.0 && ep.GetMute()?.as_bool() {
-                ep.SetMute(false, std::ptr::null())?;
-            }
-            Ok(level)
-        });
-        match result {
-            Ok(level) => tracing::debug!("volume {:.0}%", level * 100.0),
-            Err(e) => {
-                tracing::warn!("volume change failed: {e}");
-                self.enumerator = None;
-            }
-        }
-    }
-}
-
 /// Applies the configured actions to decoded dialpad events.
 pub struct Engine {
     cfg: Config,
-    volume: Volume,
     /// Fractional remainder per dial (`[roller, large dial]`).
     accum: [f32; 2],
     /// Keys currently held down on behalf of a pressed button, keyed by CID.
@@ -354,7 +310,6 @@ impl Engine {
     pub fn new(cfg: Config) -> Self {
         Self {
             cfg,
-            volume: Volume::default(),
             accum: [0.0; 2],
             held: HashMap::new(),
         }
@@ -417,7 +372,12 @@ impl Engine {
         }
         match dial.action {
             DialAction::Disabled => {}
-            DialAction::Volume => self.volume.adjust(units / 100.0),
+            DialAction::Volume => {
+                // Volume keys show the Windows volume overlay; each press moves the level 2%.
+                let presses = take_whole(acc, units, VOLUME_KEY_STEP_PERCENT);
+                let vk = if presses > 0 { 0xAF } else { 0xAE };
+                (0..presses.unsigned_abs()).for_each(|_| tap(&[vk]));
+            }
             DialAction::VerticalScroll | DialAction::HorizontalScroll => {
                 *acc += units * WHEEL_DELTA;
                 let whole = acc.trunc();
@@ -457,6 +417,17 @@ impl Engine {
             }
         }
     }
+}
+
+/// How far one volume-key press moves the Windows master volume.
+const VOLUME_KEY_STEP_PERCENT: f32 = 2.0;
+
+/// Adds `amount` to `acc` and returns how many whole `unit`s it now holds, keeping the remainder.
+fn take_whole(acc: &mut f32, amount: f32, unit: f32) -> i32 {
+    *acc += amount;
+    let whole = (*acc / unit).trunc();
+    *acc -= whole * unit;
+    whole as i32
 }
 
 /// Raw `0x4610` units that make up one logical "step". The large dial is smooth and
@@ -508,5 +479,16 @@ mod tests {
         // 16 raw units on the large dial = 2 steps = 4% volume at the default 2%/step.
         assert_eq!(effective_units(1, &DialConfig::large_dial(), 16), 4.0);
         assert_eq!(effective_units(0, &DialConfig::roller(), 8), -2.0);
+    }
+
+    #[test]
+    fn take_whole_keeps_remainders_in_both_directions() {
+        let mut acc = 0.0;
+        assert_eq!(take_whole(&mut acc, 1.5, 2.0), 0);
+        assert_eq!(take_whole(&mut acc, 1.5, 2.0), 1);
+        assert_eq!(acc, 1.0);
+        let mut acc = 0.0;
+        assert_eq!(take_whole(&mut acc, -5.0, 2.0), -2);
+        assert_eq!(acc, -1.0);
     }
 }

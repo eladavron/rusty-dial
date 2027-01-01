@@ -275,18 +275,15 @@ fn run_tray(minimized: bool) -> Result<()> {
     })?;
 
     let (cmd_tx, cmd_rx) = mpsc::channel();
-    let initial_cfg = config::load();
+    let engine = Box::new(actions::Engine::new(config::load()));
     let on_status = Box::new(move |status| {
         let _ = app_tx.send(AppEvent::Status(status));
         wake();
     });
-    // Built on the worker thread: the engine holds thread-affine COM objects.
+    let worker = hidpp::Worker::new(cmd_rx, on_status, hidpp::Mode::Daemon(engine));
     let hid_thread = std::thread::Builder::new()
         .name("hidpp".into())
-        .spawn(move || {
-            let engine = Box::new(actions::Engine::new(initial_cfg));
-            hidpp::Worker::new(cmd_rx, on_status, hidpp::Mode::Daemon(engine)).run()
-        })?;
+        .spawn(move || worker.run())?;
 
     let tray = Tray::new(config::autostart_enabled())?;
     if !minimized {

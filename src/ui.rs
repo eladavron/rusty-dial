@@ -631,9 +631,11 @@ fn dial_section(
             if dial.action != DialAction::Disabled {
                 let (range, suffix, hint) = match dial.action {
                     DialAction::Volume => (
-                        0.25..=10.0,
+                        0.5..=10.0,
                         " %/step",
-                        "Volume change per step (large dial: 24 steps per turn), applied smoothly.",
+                        "Volume change per step (large dial: 24 steps per turn). \
+                         Sent as volume-key presses, which show the Windows volume overlay \
+                         and move the volume 2% each.",
                     ),
                     DialAction::VerticalScroll | DialAction::HorizontalScroll => (
                         0.05..=5.0,

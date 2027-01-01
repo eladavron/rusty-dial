@@ -677,7 +677,6 @@ impl Worker {
     }
 
     pub fn run(mut self) {
-        init_com_mta();
         self.set_status(Status::Searching);
         let mut api: Option<HidApi> = None;
         while !self.quit {
@@ -984,14 +983,6 @@ impl Worker {
             }
         }
         None
-    }
-}
-
-fn init_com_mta() {
-    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
-    let hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-    if hr.is_err() {
-        tracing::warn!("CoInitializeEx failed: {hr:?}");
     }
 }
 
