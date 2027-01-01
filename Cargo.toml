@@ -1,0 +1,40 @@
+[package]
+name = "rusty-dial"
+version = "0.1.0"
+edition = "2024"
+description = "Lightweight Windows 11 tray app that remaps the Logitech MX Creative Dialpad over HID++ 2.0"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/eladavron/rusty-dial"
+readme = "README.md"
+keywords = ["logitech", "hidpp", "dialpad", "tray", "windows"]
+categories = ["hardware-support"]
+publish = false
+
+[[bin]]
+name = "rusty-dial"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[dependencies]
+anyhow = "1.0.106"
+auto-launch = "0.6.1"
+directories = "6.0.0"
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "accesskit"] }
+hidapi = "2.6.7"
+muda = "0.22.3"
+serde = { version = "1.0.230", features = ["derive"] }
+single-instance = "0.3.3"
+toml = "1.2.3"
+tracing = "0.1.45"
+tracing-appender = "0.2.6"
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt", "std", "smallvec"] }
+tray-icon = "0.29.0"
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_Console", "Win32_System_Threading", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+winresource = "0.1.34"
