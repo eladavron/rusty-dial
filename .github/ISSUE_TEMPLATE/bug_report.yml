@@ -1,0 +1,49 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please check the [troubleshooting section](https://github.com/eladavron/rusty-dial#troubleshooting) first.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Rusty Dial version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How is the dialpad connected?
+      options:
+        - Bluetooth LE
+        - Logi Bolt receiver
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2"
+  - type: textarea
+    id: listen
+    attributes:
+      label: "`--listen` output"
+      description: Quit the tray app, run `rusty-dial.exe --listen`, reproduce the problem, and paste the output.
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log excerpt
+      description: From `%LOCALAPPDATA%\RustyDial\logs\`.
+      render: text
