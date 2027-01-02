@@ -20,9 +20,10 @@ use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::System::Console::{ATTACH_PARENT_PROCESS, AllocConsole, AttachConsole};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{
-    ASFW_ANY, AllowSetForegroundWindow, DispatchMessageW, GetMessageW, MSG, PostThreadMessageW,
-    TranslateMessage, WM_APP,
+    ASFW_ANY, AllowSetForegroundWindow, DispatchMessageW, GetMessageW, MB_ICONINFORMATION, MB_OK,
+    MSG, MessageBoxW, PostThreadMessageW, TranslateMessage, WM_APP,
 };
+use windows::core::HSTRING;
 
 use crate::hidpp::{Command, Status};
 use crate::tray::{Tray, TrayAction};
@@ -161,6 +162,25 @@ fn report(result: Result<()>) -> i32 {
 }
 
 fn run_settings() -> Result<()> {
+    // Settings saved here would not reach the copy in the local session, which owns the dialpad.
+    if !hidpp::is_local_session() {
+        let text = if hidpp::is_remote_session() {
+            "Rusty Dial is inactive for remote sessions.\n\
+             Open the settings on the computer the dialpad is connected to."
+        } else {
+            "The dialpad is controlled by another session.\n\
+             Switch to that session to change the settings."
+        };
+        unsafe {
+            MessageBoxW(
+                None,
+                &HSTRING::from(text),
+                &HSTRING::from(config::APP_DISPLAY_NAME),
+                MB_OK | MB_ICONINFORMATION,
+            );
+        }
+        return Ok(());
+    }
     let instance = SingleInstance::new(ipc::SETTINGS_MUTEX).context("single-instance check")?;
     if !instance.is_single() {
         ipc::focus_window(ui::WINDOW_TITLE);

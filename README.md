@@ -187,13 +187,18 @@ The settings window can record a chord for you, but type `Win+` by hand because 
     and re-applies diversions and dial reporting.
 - **Output:** Win32 `SendInput` for keys, media keys, wheel, horizontal wheel, and `Ctrl`+wheel.
   Volume uses the volume keys, so Windows shows its volume overlay; each press moves the volume 2%.
-- **Single instance:** a named mutex prevents two tray apps from fighting over diversions.
+- **Single instance:** a named mutex prevents two tray apps in the same Windows session from fighting over diversions.
+  Across sessions (Remote Desktop or switched users), only the copy in the local session uses the dialpad.
   Named events carry *reload* and *quit* requests between the tray app, the settings window, and the installer.
 
 ## Troubleshooting
 
 - **Status says *Sleeping / Disconnected*:** touch the dialpad to wake it.
   It is re-detected within about 5 seconds, and the settings are re-applied.
+- **Status says *Inactive for remote sessions* or *Controlled by another session*:**
+  this copy runs in a Remote Desktop or switched-out session,
+  so it leaves the dialpad to the session at the computer it's connected to.
+  Use the dialpad and its settings from that session.
 - **Keys don't reach some windows:** Windows blocks injected input into apps running as administrator
   (UIPI) and on secure desktops such as the sign-in screen.
 - **Back and Forward stopped working:** another tool (or a crashed listen session) may have left them diverted.

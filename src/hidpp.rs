@@ -5,6 +5,9 @@
 //! * Feature indices are resolved at runtime through `IRoot` (`0x0000`).
 //! * `0x1B04` diverts the four buttons, `0x4610` reports the roller/large dial, and unsolicited
 //!   `0x1D4B` notifications (wake/reconnect) trigger a full re-apply.
+//! * Only the instance in the local session (at the physical keyboard and screen) talks to the
+//!   device; instances in remote or disconnected sessions release it so they don't steal or
+//!   corrupt each other's replies.
 
 use std::collections::VecDeque;
 use std::ffi::CString;
@@ -59,6 +62,9 @@ const IDLE_READ_MS: i32 = 200;
 const RETRY_DISCOVERY: Duration = Duration::from_secs(3);
 const SLEEP_PROBE_INTERVAL: Duration = Duration::from_secs(5);
 const REDISCOVER_WHILE_ASLEEP: Duration = Duration::from_secs(30);
+const SESSION_CHECK_INTERVAL: Duration = Duration::from_secs(1);
+/// Gives an instance in the session being switched away from time to release the device.
+const SESSION_TAKEOVER_DELAY: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Transport {
@@ -81,6 +87,10 @@ pub enum Status {
     Connected(Transport),
     Sleeping(Transport),
     Disconnected,
+    /// This copy runs in a Remote Desktop session and leaves the device to the local one.
+    RemoteSession,
+    /// This copy runs in a switched-out or disconnected session and leaves the device alone.
+    OtherSession,
 }
 
 impl Status {
@@ -89,7 +99,14 @@ impl Status {
             Self::Searching => "Searching…".into(),
             Self::Connected(t) => format!("Connected ({})", t.label()),
             Self::Sleeping(_) | Self::Disconnected => "Sleeping / Disconnected".into(),
+            Self::RemoteSession => "Inactive for remote sessions".into(),
+            Self::OtherSession => "Controlled by another session".into(),
         }
+    }
+
+    /// Whether another session owns the dialpad, so this copy's settings shouldn't be edited.
+    pub fn is_yielded(self) -> bool {
+        matches!(self, Self::RemoteSession | Self::OtherSession)
     }
 }
 
@@ -221,6 +238,40 @@ fn is_wake_hint(r: &[u8]) -> bool {
             feat != HIDPP20_ERROR && feat != HIDPP10_ERROR && fn_sw & 0x0F == 0
         }
         _ => false,
+    }
+}
+
+/// Whether this process runs in the session at the physical keyboard and screen (Windows calls
+/// it the console session), i.e. the one the person next to the dialpad is using. Fails open so
+/// a query error never disables the app.
+pub fn is_local_session() -> bool {
+    use windows::Win32::System::RemoteDesktop::{
+        ProcessIdToSessionId, WTSGetActiveConsoleSessionId,
+    };
+    use windows::Win32::System::Threading::GetCurrentProcessId;
+
+    let mut own = 0u32;
+    unsafe {
+        if ProcessIdToSessionId(GetCurrentProcessId(), &mut own).is_err() {
+            return true;
+        }
+        // 0xFFFFFFFF (no session attached, e.g. mid-switch) never matches, so we yield.
+        WTSGetActiveConsoleSessionId() == own
+    }
+}
+
+/// Whether this process runs in a Remote Desktop session.
+pub fn is_remote_session() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_REMOTESESSION};
+    unsafe { GetSystemMetrics(SM_REMOTESESSION) != 0 }
+}
+
+/// Status for a copy that isn't in the local session and so leaves the device alone.
+fn yielded_status() -> Status {
+    if is_remote_session() {
+        Status::RemoteSession
+    } else {
+        Status::OtherSession
     }
 }
 
@@ -676,11 +727,34 @@ impl Worker {
         }
     }
 
+    /// Blocks (while still handling commands) until this process runs in the local session, so
+    /// copies in remote or disconnected sessions don't compete for the device.
+    fn wait_for_local_session(&mut self) {
+        if is_local_session() {
+            return;
+        }
+        tracing::info!("not the local session; leaving the dialpad to it");
+        while !self.quit && !is_local_session() {
+            // A switched-out session can later be reconnected over Remote Desktop, and vice versa.
+            self.set_status(yielded_status());
+            self.idle(SESSION_CHECK_INTERVAL);
+        }
+        if !self.quit {
+            tracing::info!("now the local session; taking over the dialpad");
+            self.set_status(Status::Searching);
+            self.idle(SESSION_TAKEOVER_DELAY);
+        }
+    }
+
     pub fn run(mut self) {
         self.set_status(Status::Searching);
         let mut api: Option<HidApi> = None;
         while !self.quit {
             self.drain_commands();
+            self.wait_for_local_session();
+            if self.quit {
+                break;
+            }
             let refreshed = match api.as_mut() {
                 Some(a) => a.refresh_devices().map_err(|e| e.to_string()),
                 None => HidApi::new()
@@ -831,6 +905,7 @@ impl Worker {
         }
         let started = Instant::now();
         let mut last_probe = Instant::now();
+        let mut last_session_check = Instant::now();
 
         loop {
             let changed = self.drain_commands();
@@ -839,6 +914,20 @@ impl Worker {
                     self.cleanup(&mut link, &p);
                 }
                 return SessionEnd::Quit;
+            }
+            if last_session_check.elapsed() >= SESSION_CHECK_INTERVAL {
+                last_session_check = Instant::now();
+                if !is_local_session() {
+                    tracing::info!("no longer the local session; releasing the dialpad");
+                    self.buttons.clear();
+                    if let Some(e) = self.engine() {
+                        e.release_all();
+                    }
+                    if let Some(p) = pad.clone() {
+                        self.cleanup(&mut link, &p);
+                    }
+                    return SessionEnd::Rediscover;
+                }
             }
             if changed && let Some(p) = pad.clone() {
                 awake = self.try_apply(&mut link, &p);

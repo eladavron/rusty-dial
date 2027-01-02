@@ -88,6 +88,7 @@ impl Tray {
     pub fn set_status(&self, status: Status, paused: bool) {
         let label = status.label();
         self.status_item.set_text(&label);
+        self.configure_item.set_enabled(!status.is_yielded());
         self.pause_item.set_text(if paused {
             "Resume Remapping"
         } else {

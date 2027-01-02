@@ -6,6 +6,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Buttons and dials no longer stop working after the dialpad wakes up
+  when another copy of Rusty Dial is running in a different Windows session,
+  such as a Remote Desktop or switched-user session.
+  Only the copy in the local session, at the computer the dialpad is connected to, now uses the dialpad.
+  Copies in Remote Desktop sessions show *Inactive for remote sessions* in the tray,
+  copies in switched-out sessions show *Controlled by another session*,
+  and neither opens the settings window.
+
 ## [0.1.0] - 2027-01-01
 
 ### Added
