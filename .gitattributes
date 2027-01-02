@@ -6,3 +6,4 @@
 *.ps1 text eol=crlf
 *.iss text eol=crlf
 *.ico binary
+THIRD-PARTY-LICENSES.html linguist-generated
