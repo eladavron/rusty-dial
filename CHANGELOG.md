@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2027-01-02
+
 ### Fixed
 
 - Buttons and dials no longer stop working after the dialpad wakes up
@@ -31,5 +33,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - `--listen` mode for checking raw hardware events.
 - Inno Setup installer and uninstaller, with optional *Start with Windows*.
 
-[Unreleased]: https://github.com/eladavron/rusty-dial/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/eladavron/rusty-dial/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/eladavron/rusty-dial/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/eladavron/rusty-dial/releases/tag/v0.1.0

@@ -1,6 +1,6 @@
 [package]
 name = "rusty-dial"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Lightweight Windows 11 tray app that remaps the Logitech MX Creative Dialpad over HID++ 2.0"
 license = "MIT OR Apache-2.0"
