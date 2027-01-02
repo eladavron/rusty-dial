@@ -39,6 +39,11 @@ jobs:
             throw "Tag ${{ github.ref_name }} does not match Cargo.toml version $version"
           }
 
+      - name: Write release notes from CHANGELOG.md
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: ./.github/scripts/release-notes.ps1 -Version ('${{ github.ref_name }}'.TrimStart('v')) | Set-Content release-notes.md
+
       - name: Build installer
         shell: pwsh
         run: ./installer/build-installer.ps1
@@ -54,4 +59,4 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: dist/RustyDial-Setup-*.exe
-          generate_release_notes: true
+          body_path: release-notes.md

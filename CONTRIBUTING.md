@@ -27,6 +27,7 @@ cargo test
 
 - Keep changes focused; unrelated clean-ups belong in a separate pull request.
 - Add a short entry under *Unreleased* in [CHANGELOG.md](CHANGELOG.md) for user-visible changes.
+  When a version is tagged, its changelog section becomes the text of the GitHub release.
 - Update [README.md](README.md) when behaviour, options, or the config format change.
 
 ## Testing on hardware
